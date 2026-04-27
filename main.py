@@ -2,11 +2,11 @@
 author: Hugh Alessi
 date: Saturday, July 27, 2019  8:25:00 PM
 description: Use primitive underlying DCF modeling to compare intrinsic per share price
-    to current share price. 
+    to current share price.
 
-future goals: 
-    -- Formalize sensitivity analysis. 
-    -- More robust revenue forecasts in FCF. 
+future goals:
+    -- Formalize sensitivity analysis.
+    -- More robust revenue forecasts in FCF.
     -- EBITA multiples terminal value calculation.
     -- More to be added.
 """
@@ -19,6 +19,12 @@ from modeling.data import *
 from modeling.dcf import *
 from visualization.plot import *
 from visualization.printouts import *
+
+try:
+    from notebooklm_integration import run_notebooklm_analysis
+    _NOTEBOOKLM_AVAILABLE = True
+except ImportError:
+    _NOTEBOOKLM_AVAILABLE = False
 
 
 def main(args):
@@ -51,6 +57,34 @@ def main(args):
         visualize_bulk_historicals(dcfs, args.t, cond, args.apikey)
     else:
         prettyprint(dcfs, args.y)
+
+    if args.notebooklm:
+        if not _NOTEBOOKLM_AVAILABLE:
+            print("notebooklm-py is not installed. Run: pip install notebooklm-py")
+        else:
+            params = {
+                'discount_rate': args.d,
+                'earnings_growth_rate': args.eg,
+                'cap_ex_growth_rate': args.cg,
+                'perpetual_growth_rate': args.pg,
+                'forecast': args.p,
+                'interval': args.i,
+            }
+            # flatten nested dicts (step-based runs) to a single date->dcf mapping
+            flat_dcfs = {}
+            for key, val in dcfs.items():
+                if isinstance(val, dict) and 'share_price' in val:
+                    flat_dcfs[val['date']] = val
+                elif isinstance(val, dict):
+                    for date, dcf in val.items():
+                        flat_dcfs[date] = dcf
+            run_notebooklm_analysis(
+                ticker=args.t,
+                dcfs=flat_dcfs,
+                params=params,
+                action=args.nlm_action,
+                question=args.nlm_question,
+            )
 
 
 def run_setup(args, variable):
@@ -107,6 +141,9 @@ if __name__ == '__main__':
     parser.add_argument('--cg', '--cap_ex_growth_rate', help = 'growth in cap_ex, YoY', type = float, default = 0.045)
     parser.add_argument('--pg', '--perpetual_growth_rate', help = 'for perpetuity growth terminal value', type = float, default = 0.05)
     parser.add_argument('--apikey', help='API key for financialmodelingprep.com', default=os.environ.get('APIKEY'))
+    parser.add_argument('--notebooklm', help='export results to Google NotebookLM', action='store_true', default=False)
+    parser.add_argument('--nlm-action', help='NotebookLM action: create | briefing | study_guide | audio | ask', default='create', dest='nlm_action')
+    parser.add_argument('--nlm-question', help='question to ask NotebookLM (use with --nlm-action ask)', default=None, dest='nlm_question')
 
     args = parser.parse_args()
     main(args)
