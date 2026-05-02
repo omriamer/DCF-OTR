@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "skills": {
+    "israeli-travel-planner": {
+      "source": "skills-il/localization",
+      "sourceType": "github",
+      "computedHash": "237273982ef67e72b39697ee8a2bc4cca1f77b66623a9d6436633875cb4be7c4"
+    }
+  }
+}
